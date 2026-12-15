@@ -16,7 +16,9 @@ con los pasos para reproducirlo, la versión y el impacto. Acuse de recibo en 7 
   para medir la subida y un perfil temporal de Edge para el PDF, ambos borrados al terminar.
 - **Con administrador** (opcional): una traza del kernel de 12 s para contar bytes por programa, borrada al terminar.
 - **Conexiones de red**: pings a la puerta de enlace, al primer salto del operador, a 1.1.1.1 y 8.8.8.8; consultas DNS;
-  la prueba de velocidad contra `speed.cloudflare.com` (o OVH / thinkbroadband).
+  la prueba de velocidad contra `speed.cloudflare.com` (o OVH / thinkbroadband); una consulta a la API pública de GitHub
+  (`/repos/Pruvanthex/diagnostico-red/releases/latest`, sin datos de la PC) para avisar si hay versión nueva
+  (desactivable con `-SinActualizar`; nunca descarga ni ejecuta nada).
 - **Sin telemetría**: no envía datos a ningún servidor propio. El informe solo sale si la persona lo comparte.
 - **Datos en el informe**: nombre de la PC, IP local, nombre del Wi-Fi, modelo de la tarjeta y nombres de programas.
   Nunca contraseñas, IP pública ni direcciones MAC.

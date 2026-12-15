@@ -34,6 +34,7 @@ a distancia: la persona hace doble clic, te manda el PDF y tú ves qué pasa.
 - El informe se queda en la PC; solo sale si la persona lo envía.
 - No incluye contraseñas, IP pública ni direcciones MAC. Sí incluye el nombre de la PC, la IP local, el nombre del Wi-Fi y nombres de programas.
 - Para medir la velocidad se conecta a `speed.cloudflare.com` (o, si no responde, a servidores públicos de prueba de OVH y thinkbroadband).
+- Al terminar consulta en GitHub si hay una versión nueva y, si la hay, lo avisa en la consola y en el informe. **Solo avisa**: nunca descarga ni instala nada. Se desactiva con `-SinActualizar`.
 
 ## Requisitos
 
