@@ -1,0 +1,15 @@
+# Changelog
+
+## 1.0.0 (2026-12-15)
+
+Primera versión.
+
+### Nuevas funciones
+
+- Revisión de solo lectura en 8 pasos: equipo, tarjeta de red y cable, Wi-Fi, tráfico en segundo plano,
+  red local/operador/internet (pérdida, latencia, variación), DNS comparado, proxy/VPN/hosts y prueba de velocidad.
+- Prueba de velocidad con 6 descargas y 4 subidas en paralelo; mide también la latencia con la línea cargada (bufferbloat).
+- Con administrador: bytes por programa con la traza del kernel (ETW). Sin administrador: conexiones por programa.
+- Informe HTML autocontenido (claro/oscuro, filtros, gráfico con detalle al pasar el mouse, tabla, casilla «Mi plan»)
+  y PDF generado con Edge para enviar por WhatsApp. Resumen copiado al portapapeles.
+- Puntaje 0-100: −20 por problema, −7 por mejorable (mínimo 5).

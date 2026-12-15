@@ -1,0 +1,47 @@
+﻿DIAGNÓSTICO DE RED
+==================
+
+Qué es
+  Un revisor de la conexión a internet para PCs con Windows 10 u 11.
+  Revisa la PC, el cable o Wi-Fi, el router, el operador, el DNS y la velocidad,
+  y arma un informe con semáforo que se puede enviar por WhatsApp.
+  NO CAMBIA NADA en la PC: solo mira y anota.
+
+Cómo se usa (3 pasos)
+  1. Descomprime la carpeta (clic derecho > Extraer todo). No lo ejecutes desde dentro del ZIP.
+  2. Doble clic en «Diagnostico de red.cmd».
+     - Si Windows muestra «Windows protegió su PC»: clic en «Más información» > «Ejecutar de todas formas».
+     - Te pregunta el modo: 1 = completo (con prueba de velocidad, ~2 min), 2 = rápido (~40 s).
+     - Te ofrece abrir como administrador: si aceptas, también mide qué programa usa más internet.
+  3. Al terminar se abre el informe y el resumen queda copiado:
+     - En WhatsApp, pega el resumen (Ctrl+V) en el chat.
+     - Adjunta el PDF del Escritorio con el clip > Documento.
+
+Dónde queda el informe
+  En el Escritorio: «Diagnostico de red - <nombre de la PC> - <fecha>.pdf» y «.html».
+  El HTML es interactivo (filtros, gráfico con detalle al pasar el mouse, casilla «Mi plan»).
+  El PDF es la versión para enviar.
+
+Qué datos usa
+  Modo completo: entre 100 MB y 1 GB (según la velocidad), durante unos 20 segundos.
+  Modo rápido: casi nada.
+  Para la prueba de velocidad se conecta a speed.cloudflare.com (o, si no responde,
+  a servidores públicos de prueba de OVH y thinkbroadband).
+
+Privacidad
+  El informe NO incluye contraseñas, ni la IP pública, ni direcciones MAC.
+  Sí incluye: nombre de la PC, modelo de la tarjeta de red, IP local (192.168...),
+  nombre de la red Wi-Fi y nombres de los programas que usan internet.
+
+Opciones avanzadas (para quien sabe)
+  "Diagnostico de red.cmd" -Modo Rapido        sin prueba de velocidad
+  "Diagnostico de red.cmd" -Modo Completo -SinPreguntas -NoAbrir
+  "Diagnostico de red.cmd" -ForzarSinAdmin     simula una PC sin permisos de administrador
+  "Diagnostico de red.cmd" -Salida C:\Informes guardar en otra carpeta
+
+Si algo falla
+  - «No se reconoce powershell»: la PC tiene Windows 7 o anterior; no está soportado.
+  - Prueba de velocidad omitida «falta curl»: Windows 10 anterior a 2018; actualizar Windows.
+  - No se crea el PDF: falta Microsoft Edge; envía el HTML (se abre con cualquier navegador).
+  - El antivirus lo bloquea: es un script de PowerShell de solo lectura; se puede revisar
+    abriendo app\diagnostico.ps1 con el Bloc de notas.

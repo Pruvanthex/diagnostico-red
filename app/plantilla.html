@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico de red</title>
+<style>
+  :root {
+    color-scheme: light;
+    --plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --s1: #257de0; --s2: #f47230; --s3: #00b894;
+    --good: #0aac23; --warn: #fbb315; --serious: #f18a59; --crit: #dc3c3d; --info: #666666;
+    --good-ink: #006c10; --chip: #f1f1f1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --info: #9c9c9c; --good-ink: #53c556; --chip: #262626;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --s1: #338ced; --s2: #e76624; --s3: #00a888; --info: #9c9c9c; --good-ink: #53c556; --chip: #262626;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  h1 { font-size: 24px; margin: 0; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  .sub { color: var(--ink-2); font-size: 13px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--ink-2); }
+  .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 14px; padding: 20px; margin-bottom: 16px; }
+  .hero { display: grid; grid-template-columns: 220px 1fr; gap: 24px; align-items: center; }
+  .score { position: relative; width: 190px; height: 190px; margin: 0 auto; }
+  .score svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .score .val { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .score .num { font-size: 48px; font-weight: 700; line-height: 1; }
+  .score .lbl { font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+  .verdict { font-size: 20px; font-weight: 600; margin: 0 0 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 16px; }
+  .tile { border: 1px solid var(--ring); border-radius: 12px; padding: 12px 14px; }
+  .tile .k { font-size: 12px; color: var(--ink-2); }
+  .tile .v { font-size: 28px; font-weight: 700; line-height: 1.15; }
+  .tile .v small { font-size: 13px; font-weight: 500; color: var(--ink-2); margin-left: 3px; }
+  .tile .n { font-size: 12px; color: var(--ink-2); }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  button, .btn { font: inherit; font-size: 14px; border: 1px solid var(--ring); background: var(--surface); color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button.primary { background: var(--s1); color: #fff; border-color: transparent; }
+  button:hover { filter: brightness(0.96); }
+  button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+  .plan { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; font-size: 14px; }
+  .plan input { width: 90px; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--axis); background: var(--surface); color: var(--ink); }
+  .meter { flex: 1 1 220px; height: 10px; background: var(--chip); border-radius: 999px; overflow: hidden; min-width: 160px; }
+  .meter > span { display: block; height: 100%; background: var(--s1); border-radius: 999px; transition: width .3s; }
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 14px; }
+  .filters button { border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+  .filters button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+  .finding { display: grid; grid-template-columns: 110px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--grid); }
+  .finding:first-child { border-top: 0; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px 3px 4px; border-radius: 999px; background: var(--chip); color: var(--ink); height: fit-content; white-space: nowrap; }
+  .badge i { width: 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 11px; color: #fff; }
+  .badge.aviso i { color: #0b0b0b; }
+  .finding .t { font-weight: 600; }
+  .finding .d { color: var(--ink-2); font-size: 14px; margin-top: 2px; }
+  .finding .cat { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+  details.todo { margin-top: 6px; font-size: 14px; }
+  details.todo summary { cursor: pointer; color: var(--s1); font-weight: 600; }
+  details.todo p { margin: 4px 0 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: var(--ink-2); margin: 6px 0 4px; }
+  .legend span::before { content: ""; display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--c); margin-right: 6px; vertical-align: middle; }
+  .chart { position: relative; }
+  .chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--ring); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); display: none; white-space: nowrap; z-index: 2; }
+  .tip b { display: block; margin-bottom: 2px; }
+  .tip .row::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--ink-2); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bars .row { display: grid; grid-template-columns: 170px 1fr 90px; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+  .bars .track { height: 12px; position: relative; }
+  .bars .bar { position: absolute; left: 0; top: 0; height: 12px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .bars .lab { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bars .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+  .path { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; margin-top: 10px; }
+  .node { flex: 1 1 120px; text-align: center; padding: 10px 6px; }
+  .node .ic { font-size: 26px; }
+  .node .nm { font-weight: 600; }
+  .node .ms { font-size: 13px; color: var(--ink-2); }
+  .link { flex: 0 0 34px; display: flex; align-items: center; justify-content: center; color: var(--axis); font-size: 20px; }
+  .muted { color: var(--ink-2); font-size: 13px; }
+  .kv { display: grid; grid-template-columns: 180px 1fr; gap: 4px 12px; font-size: 14px; }
+  .kv div:nth-child(odd) { color: var(--ink-2); }
+  pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: var(--chip); padding: 10px; border-radius: 8px; max-height: 360px; overflow: auto; }
+  footer { text-align: center; color: var(--ink-2); font-size: 12px; margin-top: 24px; }
+  .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 8px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  @media (max-width: 760px) {
+    .hero { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; }
+    .finding { grid-template-columns: 1fr; gap: 6px; } .bars .row { grid-template-columns: 110px 1fr 70px; } .kv { grid-template-columns: 1fr; }
+  }
+  @media print {
+    body { background: #fff; } .no-print, .filters, .actions button, .toast { display: none !important; }
+    .card { break-inside: avoid; border-color: #ddd; } .wrap { padding: 0; }
+  }
+  @media (forced-colors: active) { .meter > span, .bars .bar { background: CanvasText; } }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script id="datos" type="application/json">/*__DATOS__*/null</script>
+<script>
+(function () {
+  'use strict';
+  var D = JSON.parse(document.getElementById('datos').textContent || 'null');
+  var app = document.getElementById('app');
+  var PDF = /[?&]pdf=1/.test(location.search);
+  if (PDF) document.documentElement.setAttribute('data-theme', 'light');
+  if (!D) { app.textContent = 'Este archivo es la plantilla: ejecuta el diagnóstico para generar un informe.'; return; }
+
+  var ESTADOS = {
+    problema: { lbl: 'Problema', ic: '✕', c: 'var(--crit)' },
+    aviso: { lbl: 'Mejorable', ic: '!', c: 'var(--warn)' },
+    ok: { lbl: 'Bien', ic: '✓', c: 'var(--good)' },
+    info: { lbl: 'Dato', ic: 'i', c: 'var(--info)' }
+  };
+
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') el.className = attrs[k];
+      else if (k === 'text') el.textContent = attrs[k];
+      else if (k === 'style') el.setAttribute('style', attrs[k]);
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), attrs[k]);
+      else el.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c == null) return; el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function S(tag, attrs) {
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  function fmt(v, dec) { if (v == null || isNaN(v)) return '—'; return Number(v).toLocaleString('es-PE', { maximumFractionDigits: dec == null ? 1 : dec }); }
+  function toast(t) { var el = document.getElementById('toast'); el.textContent = t; el.style.display = 'block'; setTimeout(function () { el.style.display = 'none'; }, 2200); }
+  function card(title, sub, kids) { return h('section', { class: 'card' }, [h('h2', { text: title }), sub ? h('div', { class: 'sub', text: sub }) : null].concat(kids)); }
+  function badge(estado) {
+    var e = ESTADOS[estado] || ESTADOS.info;
+    var i = h('i', { text: e.ic, 'aria-hidden': 'true' }); i.style.background = e.c;
+    return h('span', { class: 'badge ' + estado }, [i, e.lbl]);
+  }
+  var V = D.velocidad || {};
+  var hall = D.hallazgos || [];
+  var cuenta = { problema: 0, aviso: 0, ok: 0, info: 0 };
+  hall.forEach(function (x) { cuenta[x.estado] = (cuenta[x.estado] || 0) + 1; });
+
+  // ---------- cabecera
+  app.appendChild(h('header', null, [
+    h('div', null, [h('h1', { text: 'Diagnóstico de red' }), h('div', { class: 'sub', text: 'Revisión de solo lectura: no se cambió nada en la PC.' })]),
+    h('div', { class: 'chips' }, [
+      h('span', { class: 'chip', text: (D.equipo && D.equipo.nombre) || 'PC' }),
+      h('span', { class: 'chip', text: D.fecha }),
+      h('span', { class: 'chip', text: D.modo === 'Rapido' ? 'Modo rápido' : 'Modo completo' }),
+      h('span', { class: 'chip', text: D.admin ? 'Con administrador' : 'Sin administrador' }),
+      h('span', { class: 'chip', text: 'v' + D.version })
+    ])
+  ]));
+
+  // ---------- héroe: puntaje + cifras
+  var sc = D.puntaje, scColor = sc >= 80 ? 'var(--good)' : sc >= 60 ? 'var(--warn)' : sc >= 40 ? 'var(--serious)' : 'var(--crit)';
+  var scLbl = sc >= 80 ? 'Bien' : sc >= 60 ? 'Mejorable' : sc >= 40 ? 'Con problemas' : 'Crítico';
+  var R = 80, C = 2 * Math.PI * R;
+  var ring = S('svg', { viewBox: '0 0 190 190', role: 'img', 'aria-label': 'Puntaje ' + sc + ' de 100' });
+  ring.appendChild(S('circle', { cx: 95, cy: 95, r: R, fill: 'none', stroke: 'var(--chip)', 'stroke-width': 14 }));
+  ring.appendChild(S('circle', { cx: 95, cy: 95, r: R, fill: 'none', stroke: scColor, 'stroke-width': 14, 'stroke-linecap': 'round', 'stroke-dasharray': (C * sc / 100) + ' ' + C }));
+  var score = h('div', { class: 'score' }, [ring, h('div', { class: 'val' }, [h('div', { class: 'num', text: String(sc) }), h('div', { class: 'lbl', text: 'de 100 · ' + scLbl })])]);
+
+  function tile(k, v, unit, nota) { return h('div', { class: 'tile' }, [h('div', { class: 'k', text: k }), h('div', { class: 'v' }, [v, unit ? h('small', { text: unit }) : null]), nota ? h('div', { class: 'n', text: nota }) : null]); }
+  var pr = V.pingReposo || (D.ruta && D.ruta.internet) || {};
+  var peorCarga = Math.max(V.aumentoBajandoMs == null ? -1 : V.aumentoBajandoMs, V.aumentoSubiendoMs == null ? -1 : V.aumentoSubiendoMs);
+  var tiles = h('div', { class: 'tiles' }, [
+    tile('Bajada', V.medida ? fmt(V.bajadaMbps) : '—', V.medida ? 'Mbps' : '', V.medida ? 'descargas, video' : V.motivo),
+    tile('Subida', V.medida ? fmt(V.subidaMbps) : '—', V.medida ? 'Mbps' : '', V.medida ? 'nube, videollamadas' : ''),
+    tile('Ping', fmt(pr.medianaMs, 0), 'ms', 'tiempo de respuesta'),
+    tile('Ping con la línea cargada', peorCarga >= 0 ? '+' + fmt(peorCarga, 0) : '—', peorCarga >= 0 ? 'ms' : '', peorCarga >= 0 ? (peorCarga > 100 ? 'se congela al cargar' : peorCarga > 30 ? 'sube un poco' : 'estable') : 'requiere modo completo')
+  ]);
+
+  var planBox = null;
+  if (V.medida && V.bajadaMbps) {
+    var inp = h('input', { type: 'number', min: '1', step: '1', placeholder: 'ej. 200', 'aria-label': 'Velocidad de tu plan en Mbps' });
+    var bar = h('span'); var meter = h('div', { class: 'meter', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' }, [bar]);
+    var txt = h('span', { class: 'muted', text: 'Escribe la velocidad de tu plan para comparar.' });
+    function upd() {
+      var p = parseFloat(inp.value);
+      if (!p || p <= 0) { bar.style.width = '0'; txt.textContent = 'Escribe la velocidad de tu plan para comparar.'; return; }
+      var pct = Math.round(100 * V.bajadaMbps / p);
+      bar.style.width = Math.min(100, pct) + '%'; meter.setAttribute('aria-valuenow', Math.min(100, pct));
+      txt.textContent = 'Recibes el ' + pct + ' % de tu plan' + (pct >= 85 ? ' — está bien.' : pct >= 60 ? ' — algo por debajo.' : ' — muy por debajo: revisa los problemas o llama al operador.');
+      try { localStorage.setItem('diagred-plan', p); } catch (e) {}
+    }
+    inp.addEventListener('input', upd);
+    try { var g = localStorage.getItem('diagred-plan'); if (g) inp.value = g; } catch (e) {}
+    planBox = h('div', { class: 'plan' + (PDF ? ' no-print' : '') }, [h('label', { text: 'Mi plan:' }), inp, h('span', { text: 'Mbps' }), meter, txt]);
+    setTimeout(upd, 0);
+  }
+
+  function copiar() {
+    var t = D.resumenWhatsApp || '';
+    function ok() { toast('Resumen copiado: pégalo en WhatsApp'); }
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(t).then(ok, fallback); } else fallback();
+    function fallback() { var ta = h('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { toast('No se pudo copiar'); } ta.remove(); }
+  }
+  var actions = h('div', { class: 'actions' }, [
+    h('button', { class: 'primary', text: 'Copiar resumen para WhatsApp', onclick: copiar }),
+    h('button', { text: 'Guardar como PDF', onclick: function () { window.print(); } })
+  ]);
+  var resumenTxt = 'Problemas: ' + cuenta.problema + ' · Mejorables: ' + cuenta.aviso + ' · Bien: ' + cuenta.ok + (D.duracionSeg ? ' · Revisión de ' + D.duracionSeg + ' s' : '');
+  app.appendChild(h('section', { class: 'card hero' }, [score, h('div', null, [h('p', { class: 'verdict', text: D.veredicto }), h('div', { class: 'sub', text: resumenTxt }), tiles, planBox, actions])]));
+
+  // ---------- hallazgos con filtro
+  var lista = h('div');
+  var filtro = 'todos';
+  function pintar() {
+    lista.innerHTML = '';
+    hall.filter(function (x) { return filtro === 'todos' || x.estado === filtro; }).forEach(function (x) {
+      var cuerpo = [h('div', { class: 'cat', text: x.categoria }), h('div', { class: 't', text: x.titulo }), h('div', { class: 'd', text: x.detalle })];
+      if (x.queHacer) cuerpo.push(h('details', { class: 'todo' }, [h('summary', { text: 'Qué hacer' }), h('p', { text: x.queHacer })]));
+      lista.appendChild(h('div', { class: 'finding' }, [h('div', null, [badge(x.estado)]), h('div', null, cuerpo)]));
+    });
+    if (!lista.children.length) lista.appendChild(h('p', { class: 'muted', text: 'Nada en esta categoría.' }));
+    if (PDF) lista.querySelectorAll('details').forEach(function (d) { d.open = true; });
+  }
+  var fb = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filtrar' });
+  [['todos', 'Todos (' + hall.length + ')'], ['problema', 'Problemas (' + cuenta.problema + ')'], ['aviso', 'Mejorables (' + cuenta.aviso + ')'], ['ok', 'Bien (' + cuenta.ok + ')'], ['info', 'Datos (' + cuenta.info + ')']].forEach(function (f) {
+    var b = h('button', { text: f[1], 'aria-pressed': f[0] === 'todos' ? 'true' : 'false' });
+    b.addEventListener('click', function () { filtro = f[0]; fb.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); b.setAttribute('aria-pressed', 'true'); pintar(); });
+    fb.appendChild(b);
+  });
+  pintar();
+  app.appendChild(card('Qué revisar', 'Ordenado de lo más importante a lo que está bien. Toca «Qué hacer» para ver la solución.', [fb, lista]));
+
+  // ---------- gráfico de latencia (línea, 3 series)
+  function graficoLatencia() {
+    var series = [
+      { n: 'En reposo', c: 'var(--s1)', d: V.pingReposo, dt: 0.2 },
+      { n: 'Descargando', c: 'var(--s2)', d: V.pingBajando, dt: 0.25 },
+      { n: 'Subiendo', c: 'var(--s3)', d: V.pingSubiendo, dt: 0.25 }
+    ].filter(function (s) { return s.d && s.d.muestras && s.d.muestras.length; });
+    if (!series.length) return null;
+    var W = 720, H = 262, m = { l: 44, r: 120, t: 26, b: 34 };
+    var maxT = 0, maxY = 10;
+    series.forEach(function (s) { maxT = Math.max(maxT, (s.d.muestras.length - 1) * s.dt); s.d.muestras.forEach(function (v) { if (v != null) maxY = Math.max(maxY, v); }); });
+    var paso = maxY <= 20 ? 5 : maxY <= 50 ? 10 : maxY <= 100 ? 20 : maxY <= 250 ? 50 : 100;
+    var top = Math.ceil(maxY * 1.1 / paso) * paso;
+    function X(t) { return m.l + (W - m.l - m.r) * t / (maxT || 1); }
+    function Y(v) { return m.t + (H - m.t - m.b) * (1 - v / top); }
+    var svg = S('svg', { viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'Latencia en milisegundos en reposo, descargando y subiendo' });
+    for (var y = 0; y <= top; y += paso) {
+      svg.appendChild(S('line', { x1: m.l, x2: W - m.r, y1: Y(y), y2: Y(y), stroke: y === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1 }));
+      var tl = S('text', { x: m.l - 8, y: Y(y) + 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink-2)' }); tl.textContent = y; svg.appendChild(tl);
+    }
+    for (var t = 0; t <= maxT; t += 1) { var tx = S('text', { x: X(t), y: H - m.b + 18, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--ink-2)' }); tx.textContent = t + ' s'; svg.appendChild(tx); }
+    var yl = S('text', { x: m.l - 8, y: m.t - 10, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--ink-2)' }); yl.textContent = 'ms'; svg.appendChild(yl);
+    var finales = [];
+    series.forEach(function (s) {
+      var dstr = '', pen = false, last = null;
+      s.d.muestras.forEach(function (v, i) {
+        if (v == null) { pen = false; return; }
+        dstr += (pen ? 'L' : 'M') + X(i * s.dt).toFixed(1) + ' ' + Y(v).toFixed(1) + ' '; pen = true; last = { x: X(i * s.dt), y: Y(v) };
+      });
+      svg.appendChild(S('path', { d: dstr, fill: 'none', stroke: s.c, 'stroke-width': 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      if (last) finales.push({ s: s, y: last.y, x: last.x });
+    });
+    finales.sort(function (a, b) { return a.y - b.y; });
+    for (var i = 1; i < finales.length; i++) if (finales[i].y - finales[i - 1].y < 14) finales[i].y = finales[i - 1].y + 14;
+    finales.forEach(function (f) {
+      var lt = S('text', { x: W - m.r + 8, y: f.y + 4, 'font-size': 12, fill: 'var(--ink)' });
+      lt.textContent = f.s.n + ' ' + fmt(f.s.d.medianaMs, 0) + ' ms'; svg.appendChild(lt);
+    });
+    var cross = S('line', { y1: m.t, y2: H - m.b, stroke: 'var(--axis)', 'stroke-width': 1, visibility: 'hidden' }); svg.appendChild(cross);
+    var hit = S('rect', { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: 'transparent' }); svg.appendChild(hit);
+    var tip = h('div', { class: 'tip' });
+    var box = h('div', { class: 'chart' }, [svg, tip]);
+    hit.addEventListener('mousemove', function (ev) {
+      var r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+      var t = Math.max(0, Math.min(maxT, (px - m.l) / (W - m.l - m.r) * maxT));
+      cross.setAttribute('x1', X(t)); cross.setAttribute('x2', X(t)); cross.setAttribute('visibility', 'visible');
+      tip.innerHTML = ''; tip.appendChild(h('b', { text: fmt(t, 1) + ' s' }));
+      series.forEach(function (s) {
+        var idx = Math.round(t / s.dt); if (idx >= s.d.muestras.length) return;
+        var v = s.d.muestras[idx]; var row = h('div', { class: 'row', text: s.n + ': ' + (v == null ? 'perdido' : v + ' ms') }); row.style.setProperty('--c', s.c); tip.appendChild(row);
+      });
+      tip.style.display = 'block';
+      var left = (ev.clientX - r.left) + 14; if (left > r.width - 170) left -= 190;
+      tip.style.left = left + 'px'; tip.style.top = (ev.clientY - r.top - 10) + 'px';
+    });
+    hit.addEventListener('mouseleave', function () { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); });
+    var leg = h('div', { class: 'legend' }); series.forEach(function (s) { var sp = h('span', { text: s.n }); sp.style.setProperty('--c', s.c); leg.appendChild(sp); });
+    var tabla = h('table', { style: 'margin-top:10px' }, [h('thead', null, [h('tr', null, [h('th', { text: 'Medición' }), h('th', { class: 'num', text: 'Mediana' }), h('th', { class: 'num', text: 'Máximo' }), h('th', { class: 'num', text: 'Variación' }), h('th', { class: 'num', text: 'Perdidos' })])]),
+      h('tbody', null, series.map(function (s) { return h('tr', null, [h('td', { text: s.n }), h('td', { class: 'num', text: fmt(s.d.medianaMs, 0) + ' ms' }), h('td', { class: 'num', text: fmt(s.d.maxMs, 0) + ' ms' }), h('td', { class: 'num', text: fmt(s.d.jitterMs) + ' ms' }), h('td', { class: 'num', text: fmt(s.d.perdidaPct) + ' %' })]); }))]);
+    var det = h('details', { class: 'todo' }, [h('summary', { text: 'Ver como tabla' }), tabla]); if (PDF) det.open = true;
+    return card('Latencia: ¿se traba cuando la línea está ocupada?', 'Tiempo de respuesta hacia internet en reposo y mientras se descarga y se sube. Si las líneas naranja o verde suben mucho, las videollamadas se congelan al usar la conexión.', [leg, box, det]);
+  }
+  var gl = graficoLatencia(); if (gl) app.appendChild(gl);
+
+  // ---------- camino: PC -> router -> operador -> internet
+  if (D.ruta) {
+    function est(p) { if (!p || p.noResponde) return 'info'; if (p.perdidaPct > 2 || p.recibidos === 0) return 'problema'; if (p.perdidaPct > 0.5) return 'aviso'; return 'ok'; }
+    function nodo(ic, nm, p, nota) {
+      var kids = [h('div', { class: 'ic', text: ic, 'aria-hidden': 'true' }), h('div', { class: 'nm', text: nm })];
+      if (p && p.noResponde) { kids.push(h('div', { class: 'ms', text: 'no responde a ping (normal)' })); }
+      else if (p) { kids.push(h('div', { class: 'ms', text: fmt(p.medianaMs, 0) + ' ms · pérdida ' + fmt(p.perdidaPct) + ' %' })); kids.push(h('div', { style: 'margin-top:4px' }, [badge(est(p))])); }
+      if (nota) kids.push(h('div', { class: 'ms', text: nota }));
+      return h('div', { class: 'node' }, kids);
+    }
+    var pc = D.adaptadores && D.adaptadores.filter(function (a) { return a.principal; })[0];
+    var path = h('div', { class: 'path' }, [
+      nodo('💻', 'Tu PC', null, pc ? pc.tipo + ' · ' + fmt(pc.velocidadMbps, 0) + ' Mbps' : ''), h('div', { class: 'link', text: '→' }),
+      nodo('📶', 'Router (casa)', D.ruta.router), h('div', { class: 'link', text: '→' }),
+      nodo('🏢', 'Operador', D.ruta.operador, D.ruta.operador ? '' : 'no respondió'), h('div', { class: 'link', text: '→' }),
+      nodo('🌐', 'Internet', D.ruta.internet)
+    ]);
+    app.appendChild(card('Camino de la conexión', 'Dónde se pierde tiempo o paquetes: si falla el router, el problema está en casa; si falla desde el operador, es de la línea. (Algunos equipos del operador responden lento a propósito: solo cuenta si también falla internet.)', [path]));
+  }
+
+  // ---------- barras horizontales (un solo color)
+  function barras(filas, unidad) {
+    var max = Math.max.apply(null, filas.map(function (f) { return f.v || 0; }).concat([1]));
+    var cont = h('div', { class: 'bars' });
+    filas.forEach(function (f) {
+      var b = h('div', { class: 'bar', title: f.l + ': ' + fmt(f.v) + ' ' + unidad }); b.style.width = Math.max(0.5, 100 * (f.v || 0) / max) + '%';
+      cont.appendChild(h('div', { class: 'row' }, [h('div', { class: 'lab', text: f.l, title: f.l }), h('div', { class: 'track' }, [b]), h('div', { class: 'val', text: f.v == null ? 'sin respuesta' : fmt(f.v) + ' ' + unidad })]));
+    });
+    return cont;
+  }
+  var dosCol = [];
+  if (D.dns && D.dns.resultados && D.dns.resultados.length) {
+    dosCol.push(card('DNS: traductor de nombres', 'Tiempo para encontrar la dirección de una página (menos es mejor). «Actual» es el que usa tu PC.',
+      [barras(D.dns.resultados.map(function (r) { return { l: r.servidor + (r.actual ? ' (actual)' : '') + (r.fallos ? ' · ' + r.fallos + ' fallos' : ''), v: r.medianaMs }; }), 'ms')]));
+  }
+  if (D.usoFondo) {
+    var u = D.usoFondo, contenido;
+    if (u.programas && u.programas.length) contenido = barras(u.programas.map(function (p) { return { l: p.programa, v: p.mbps }; }), 'Mbps');
+    else if (u.conexiones && u.conexiones.length) contenido = barras(u.conexiones.map(function (p) { return { l: p.programa, v: p.conexiones }; }), 'conex.');
+    else contenido = h('p', { class: 'muted', text: 'No se detectó tráfico.' });
+    dosCol.push(card('Qué usa internet en segundo plano', 'Total: ' + fmt(u.mbps) + ' Mbps mientras no se hacía nada (12 s). Método: ' + u.metodo + '.', [contenido]));
+  }
+  if (dosCol.length) app.appendChild(h('div', { class: 'grid2' }, dosCol));
+
+  // ---------- conexión y Wi-Fi
+  if (D.adaptadores && D.adaptadores.length) {
+    var filas = D.adaptadores.map(function (a) {
+      return h('tr', null, [h('td', null, [h('div', { text: a.nombre + (a.principal ? ' (principal)' : '') }), h('div', { class: 'muted', text: a.descripcion })]), h('td', { text: a.tipo }),
+        h('td', { class: 'num', text: fmt(a.velocidadMbps, 0) + ' Mbps' }), h('td', { text: a.soportaGigabit ? 'Sí' : (a.tipo === 'Wi-Fi' ? '—' : 'No') }),
+        h('td', { text: a.ahorroEnergia ? (a.ahorroEnergia.activado ? 'Activado' : 'Desactivado') : '—' }), h('td', { class: 'num', text: a.desconexiones14d == null ? '—' : String(a.desconexiones14d) }),
+        h('td', { text: (a.driverVersion || '—') + (a.driverFecha ? ' (' + a.driverFecha + ')' : '') })]);
+    });
+    var tbl = h('table', null, [h('thead', null, [h('tr', null, ['Adaptador', 'Tipo', 'Enlace', 'Admite 1 Gbps', 'Ahorro de energía', 'Cortes 14 días', 'Driver'].map(function (x, i) { return h('th', { class: (i === 2 || i === 5) ? 'num' : '', text: x }); }))]), h('tbody', null, filas)]);
+    var extra = [];
+    if (D.wifi) {
+      var w = D.wifi;
+      extra.push(h('h2', { text: 'Wi-Fi', style: 'margin-top:16px' }));
+      extra.push(h('div', { class: 'kv' }, ['Red', w.ssid || '—', 'Señal', w.senalPct != null ? w.senalPct + ' %' : '—', 'Banda', w.banda || '—', 'Canal', w.canal != null ? String(w.canal) : '—', 'Estándar', w.radio || '—', 'Velocidad del enlace', (w.recepcionMbps ? fmt(w.recepcionMbps, 0) : '—') + ' / ' + (w.transmisionMbps ? fmt(w.transmisionMbps, 0) : '—') + ' Mbps', 'Admite 5 GHz', w.admite5GHz ? 'Sí' : 'No', 'Desconexiones 14 días', String(w.desconexiones14d)].map(function (t) { return h('div', { text: t }); })));
+    }
+    app.appendChild(card('Tu conexión', 'Puerta de enlace (router): ' + (D.puertaEnlace || '—') + ' · DNS: ' + ((D.dns && D.dns.actuales || []).join(', ') || '—'), [h('div', { style: 'overflow-x:auto' }, [tbl])].concat(extra)));
+  }
+
+  // ---------- equipo
+  if (D.equipo) {
+    var e = D.equipo;
+    function medidor(nombre, pct, texto) { var sp = h('span'); sp.style.width = Math.max(0, Math.min(100, pct)) + '%'; return h('div', { style: 'margin:8px 0' }, [h('div', { style: 'display:flex;justify-content:space-between;font-size:14px' }, [h('span', { text: nombre }), h('span', { class: 'muted', text: texto })]), h('div', { class: 'meter', role: 'meter', 'aria-label': nombre, 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100 }, [sp])]); }
+    app.appendChild(card('Equipo', e.windows + ' · encendido hace ' + fmt(e.diasEncendido) + ' días', [
+      medidor('Memoria RAM en uso', 100 - e.ramLibrePct, fmt(e.ramTotalGB - e.ramLibreGB) + ' de ' + fmt(e.ramTotalGB) + ' GB'),
+      medidor('Procesador en uso', e.cpuPct, fmt(e.cpuPct) + ' %'),
+      medidor('Disco ocupado', 100 - e.discoLibrePct, fmt(e.discoLibreGB) + ' GB libres')
+    ]));
+  }
+
+  // ---------- técnico
+  var pre = h('pre', { text: JSON.stringify(D, null, 2) });
+  var tech = h('details', { class: 'todo' }, [h('summary', { text: 'Ver datos técnicos completos' }), pre]);
+  var vInfo = V.medida ? 'Servidor de velocidad: ' + V.servidor + ' · datos usados: ' + fmt(V.datosUsadosMB, 0) + ' MB.' : (V.motivo || '');
+  app.appendChild(h('section', { class: 'card no-print' }, [h('h2', { text: 'Para quien revisa el informe' }), h('div', { class: 'sub', text: vInfo }), tech]));
+
+  app.appendChild(h('footer', { text: 'Diagnóstico de red v' + D.version + ' · generado el ' + D.fecha + ' · solo lectura, nada se modificó en la PC.' }));
+})();
+</script>
+</body>
+</html>
