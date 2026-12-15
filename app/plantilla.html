@@ -167,10 +167,14 @@
   hall.forEach(function (x) { cuenta[x.estado] = (cuenta[x.estado] || 0) + 1; });
 
   // ---------- cabecera
+  var EQ = D.equipo || {};
+  var PAL = EQ.palabra || 'PC';
+  var ICONO_EQ = EQ.tipo === 'escritorio' ? '🖥️' : EQ.tipo === 'tablet' ? '📱' : '💻';
   app.appendChild(h('header', null, [
-    h('div', null, [h('h1', { text: 'Diagnóstico de red' }), h('div', { class: 'sub', text: 'Revisión de solo lectura: no se cambió nada en la PC.' })]),
+    h('div', null, [h('h1', { text: 'Diagnóstico de red' }), h('div', { class: 'sub', text: 'Revisión de solo lectura: no se cambió nada en la ' + PAL + '.' })]),
     h('div', { class: 'chips' }, [
-      h('span', { class: 'chip', text: (D.equipo && D.equipo.nombre) || 'PC' }),
+      EQ.tipoNombre && EQ.tipo !== 'desconocido' ? h('span', { class: 'chip', text: ICONO_EQ + ' ' + EQ.tipoNombre }) : null,
+      h('span', { class: 'chip', text: EQ.nombre || 'PC' }),
       h('span', { class: 'chip', text: D.fecha }),
       h('span', { class: 'chip', text: D.modo === 'Rapido' ? 'Modo rápido' : 'Modo completo' }),
       h('span', { class: 'chip', text: D.admin ? 'Con administrador' : 'Sin administrador' }),
@@ -341,7 +345,7 @@
     }
     var pc = D.adaptadores && D.adaptadores.filter(function (a) { return a.principal; })[0];
     var path = h('div', { class: 'path' }, [
-      nodo('💻', 'Tu PC', null, pc ? pc.tipo + ' · ' + fmt(pc.velocidadMbps, 0) + ' Mbps' : ''), h('div', { class: 'link', text: '→' }),
+      nodo(ICONO_EQ, 'Tu ' + PAL, null, pc ? pc.tipo + ' · ' + fmt(pc.velocidadMbps, 0) + ' Mbps' : ''), h('div', { class: 'link', text: '→' }),
       nodo('📶', 'Router (casa)', D.ruta.router), h('div', { class: 'link', text: '→' }),
       nodo('🏢', 'Operador', D.ruta.operador, D.ruta.operador ? '' : 'no respondió'), h('div', { class: 'link', text: '→' }),
       nodo('🌐', 'Internet', D.ruta.internet)
@@ -395,7 +399,9 @@
   if (D.equipo) {
     var e = D.equipo;
     function medidor(nombre, pct, texto) { var sp = h('span'); sp.style.width = Math.max(0, Math.min(100, pct)) + '%'; return h('div', { style: 'margin:8px 0' }, [h('div', { style: 'display:flex;justify-content:space-between;font-size:14px' }, [h('span', { text: nombre }), h('span', { class: 'muted', text: texto })]), h('div', { class: 'meter', role: 'meter', 'aria-label': nombre, 'aria-valuenow': Math.round(pct), 'aria-valuemin': 0, 'aria-valuemax': 100 }, [sp])]); }
-    app.appendChild(card('Equipo', e.windows + ' · encendido hace ' + fmt(e.diasEncendido) + ' días', [
+    var eqTit = [e.tipo && e.tipo !== 'desconocido' ? e.tipoNombre : null, [e.fabricante, e.modelo].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+    var eqBat = e.bateria ? ' · batería ' + fmt(e.bateria.carga, 0) + ' %' + (e.bateria.usandoBateria ? ' (sin cargador)' : ' (cargando o con cargador)') : '';
+    app.appendChild(card('Equipo' + (eqTit ? ': ' + eqTit : ''), e.windows + ' · encendido hace ' + fmt(e.diasEncendido) + ' días' + eqBat, [
       medidor('Memoria RAM en uso', 100 - e.ramLibrePct, fmt(e.ramTotalGB - e.ramLibreGB) + ' de ' + fmt(e.ramTotalGB) + ' GB'),
       medidor('Procesador en uso', e.cpuPct, fmt(e.cpuPct) + ' %'),
       medidor('Disco ocupado', 100 - e.discoLibrePct, fmt(e.discoLibreGB) + ' GB libres')
@@ -408,7 +414,7 @@
   var vInfo = V.medida ? 'Servidor de velocidad: ' + V.servidor + ' · datos usados: ' + fmt(V.datosUsadosMB, 0) + ' MB.' : (V.motivo || '');
   app.appendChild(h('section', { class: 'card no-print' }, [h('h2', { text: 'Para quien revisa el informe' }), h('div', { class: 'sub', text: vInfo }), tech]));
 
-  app.appendChild(h('footer', { text: 'Diagnóstico de red v' + D.version + ' · generado el ' + D.fecha + ' · solo lectura, nada se modificó en la PC.' }));
+  app.appendChild(h('footer', { text: 'Diagnóstico de red v' + D.version + ' · generado el ' + D.fecha + ' · solo lectura, nada se modificó en la ' + PAL + '.' }));
 })();
 </script>
 </body>

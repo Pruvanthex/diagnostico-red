@@ -31,6 +31,38 @@ $AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
 # ----------------------------------------------------------------- utilidades
+# Tipo de equipo: laptop, escritorio, tablet o máquina virtual. Usa datos del firmware, no textos de Windows
+# (no depende del idioma). Orden de confianza: máquina virtual > tipo de chasis > PCSystemType > batería.
+# La batería va al final porque una PC de escritorio con un UPS por USB también "tiene batería".
+function Get-TipoEquipo([object]$Cs) {
+    $chasis = @()
+    try { $chasis = @((Get-CimInstance Win32_SystemEnclosure -ErrorAction Stop).ChassisTypes | Where-Object { $_ }) } catch {}
+    $baterias = @()
+    try { $baterias = @(Get-CimInstance Win32_Battery -ErrorAction Stop) } catch {}
+    $fabricante = ([string]$Cs.Manufacturer).Trim()
+    $modelo = ([string]$Cs.Model).Trim()
+    $portatil = @(8, 9, 10, 11, 12, 14, 18, 21, 31, 32)       # portátil, laptop, notebook, convertible, desmontable...
+    $tableta = @(30)
+    $escritorio = @(3, 4, 5, 6, 7, 13, 15, 16, 24, 34, 35, 36) # escritorio, torre, mini PC, todo en uno...
+    $tipo = 'desconocido'; $fuente = ''
+    if ("$fabricante $modelo" -match 'VMware|VirtualBox|innotek|QEMU|KVM|Xen|Virtual Machine|Parallels|Hyper-V') { $tipo = 'virtual'; $fuente = 'modelo' }
+    elseif (@($chasis | Where-Object { $_ -in $portatil }).Count) { $tipo = 'laptop'; $fuente = 'chasis' }
+    elseif (@($chasis | Where-Object { $_ -in $tableta }).Count) { $tipo = 'tablet'; $fuente = 'chasis' }
+    elseif (@($chasis | Where-Object { $_ -in $escritorio }).Count) { $tipo = 'escritorio'; $fuente = 'chasis' }
+    elseif ($Cs.PCSystemType -eq 2) { $tipo = 'laptop'; $fuente = 'PCSystemType' }
+    elseif ($Cs.PCSystemType -eq 8) { $tipo = 'tablet'; $fuente = 'PCSystemType' }
+    elseif ($Cs.PCSystemType -in 1, 3, 4, 5, 6, 7) { $tipo = 'escritorio'; $fuente = 'PCSystemType' }
+    elseif ($baterias.Count) { $tipo = 'laptop'; $fuente = 'batería' }
+    $nombres = @{ laptop = 'Laptop'; escritorio = 'PC de escritorio'; tablet = 'Tablet'; virtual = 'Máquina virtual'; desconocido = 'PC' }
+    $palabras = @{ laptop = 'laptop'; escritorio = 'PC'; tablet = 'tablet'; virtual = 'PC'; desconocido = 'PC' }
+    $bat = $null
+    if ($baterias.Count -and $tipo -in 'laptop', 'tablet') {
+        $b = $baterias[0]
+        $bat = [ordered]@{ carga = $b.EstimatedChargeRemaining; usandoBateria = ($b.BatteryStatus -eq 1) }
+    }
+    return [ordered]@{ tipo = $tipo; nombre = $nombres[$tipo]; palabra = $palabras[$tipo]; fuente = $fuente;
+        fabricante = $fabricante; modelo = $modelo; chasis = @($chasis); bateria = $bat }
+}
 # Aviso de versión nueva: SOLO avisa. Nunca descarga ni ejecuta nada.
 # Consulta pública a GitHub (sin datos de la PC), con tiempo límite corto; si falla, se ignora.
 function Get-Actualizacion([string]$Actual) {
@@ -239,8 +271,16 @@ try {
     $disco = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$($env:SystemDrive)'"
     $ramTotal = [double]$cs.TotalPhysicalMemory
     $ramLibre = [double]$os.FreePhysicalMemory * 1KB
+    $tipoEq = Get-TipoEquipo $cs
     $Datos.equipo = [ordered]@{
         nombre          = $env:COMPUTERNAME
+        tipo            = $tipoEq.tipo
+        tipoNombre      = $tipoEq.nombre
+        palabra         = $tipoEq.palabra
+        tipoFuente      = $tipoEq.fuente
+        fabricante      = $tipoEq.fabricante
+        modelo          = $tipoEq.modelo
+        bateria         = $tipoEq.bateria
         windows         = "$($os.Caption) ($($os.Version))"
         ramTotalGB      = Round1 ($ramTotal / 1GB)
         ramLibreGB      = Round1 ($ramLibre / 1GB)
@@ -251,6 +291,8 @@ try {
         diasEncendido   = Round1 (((Get-Date) - $os.LastBootUpTime).TotalDays)
     }
     $e = $Datos.equipo
+    Write-Dato "$($e.tipoNombre) · $($e.fabricante) $($e.modelo)"
+    if ($e.bateria -and $e.bateria.usandoBateria) { Add-Hallazgo 'Equipo' 'info' "La laptop está usando la batería ($($e.bateria.carga) %)" 'Con batería, Windows puede bajar el rendimiento del Wi-Fi y del procesador para ahorrar energía; la velocidad medida puede salir algo menor.' 'Para una medición justa, repetir la prueba con el cargador conectado.' }
     Write-Dato "$($e.windows) · RAM libre $($e.ramLibreGB) de $($e.ramTotalGB) GB · CPU $($e.cpuPct) %"
     if ($e.ramLibrePct -lt 10) { Add-Hallazgo 'Equipo' 'aviso' 'Queda poca memoria RAM libre' "Solo $($e.ramLibreGB) GB libres de $($e.ramTotalGB) GB ($($e.ramLibrePct) %). Con poca memoria, el navegador y las videollamadas van lentos aunque el internet esté bien." 'Cerrar programas y pestañas que no uses. Si pasa siempre, la PC necesita más RAM.' }
     else { Add-Hallazgo 'Equipo' 'ok' 'Memoria RAM suficiente' "$($e.ramLibreGB) GB libres de $($e.ramTotalGB) GB." }
@@ -336,7 +378,7 @@ foreach ($ad in $adaptadores) {
             if ($ad.desconexiones14d -ge 3 -and $ad.horasDesdeUltimaDesconexion -le 72) { Add-Hallazgo 'Conexión' 'aviso' "El cable se desconectó $($ad.desconexiones14d) veces en 14 días" "Cada desconexión corta el internet unos segundos. Puede ser un conector flojo, un cable pisado o movido, o el router reiniciándose. $cuando" 'Revisar que el conector entre firme y haga clic; probar otro cable o puerto. Si se movió el cable a propósito, ignorar.' }
             else { Add-Hallazgo 'Conexión' 'info' "El cable se desconectó $($ad.desconexiones14d) vez/veces en 14 días" "$cuando Unas pocas desconexiones (por mover el cable o reiniciar el router) son normales." 'Si se repite sin tocar nada, revisar el cable y el puerto.' }
         }
-        if ($ad.ahorroEnergia -and $ad.ahorroEnergia.activado) { Add-Hallazgo 'Conexión' 'aviso' 'Ahorro de energía de la tarjeta activado' "La opción «$($ad.ahorroEnergia.nombre)» apaga partes de la tarjeta en reposo. Con algunos routers causa cortes breves o retrasos; en una PC de escritorio no aporta nada." 'Desactivarla en Administrador de dispositivos > tarjeta de red > Propiedades > Opciones avanzadas (requiere administrador).' }
+        if ($ad.ahorroEnergia -and $ad.ahorroEnergia.activado) { Add-Hallazgo 'Conexión' 'aviso' 'Ahorro de energía de la tarjeta activado' "La opción «$($ad.ahorroEnergia.nombre)» apaga partes de la tarjeta en reposo. Con algunos routers causa cortes breves o retrasos; $(if ($Datos.equipo.tipo -in 'laptop', 'tablet') { 'en una laptop ahorra un poco de batería, pero si hay cortes conviene desactivarla.' } else { 'en una PC de escritorio no aporta nada.' })" 'Desactivarla en Administrador de dispositivos > tarjeta de red > Propiedades > Opciones avanzadas (requiere administrador).' }
     }
     if ($ad.driverFecha) {
         $edad = ((Get-Date) - [datetime]$ad.driverFecha).TotalDays / 365
@@ -568,6 +610,16 @@ if (-not $SinActualizar -and $hayInternet) {
     if ($act) { $Datos.actualizacion = $act }
 }
 
+# Los textos dicen "PC"; en una laptop o tablet se cambia la palabra (salvo "PC de escritorio").
+$palabraEq = if ($Datos.equipo -and $Datos.equipo.palabra) { $Datos.equipo.palabra } else { 'PC' }
+if ($palabraEq -ne 'PC') {
+    foreach ($hz in $Hallazgos) {
+        foreach ($campo in 'titulo', 'detalle', 'queHacer') {
+            if ($hz[$campo]) { $hz[$campo] = $hz[$campo] -creplace '(?<![\w-])PC(?![\w-])(?! de escritorio)', $palabraEq }
+        }
+    }
+}
+
 # --------------------------------------------------- puntaje y resumen
 $orden = @{ problema = 0; aviso = 1; info = 2; ok = 3 }
 $lista = @($Hallazgos | Sort-Object { $orden[$_.estado] })
@@ -582,7 +634,8 @@ $veredicto = if ($nProb -eq 0 -and $nAviso -eq 0) { 'Todo está en orden.' } els
 $Datos.veredicto = $veredicto
 
 $r = New-Object System.Text.StringBuilder
-[void]$r.AppendLine("*Diagnóstico de red* · $($env:COMPUTERNAME) · $($Datos.fecha)")
+$tipoTxt = if ($Datos.equipo -and $Datos.equipo.tipo -ne 'desconocido') { "$($Datos.equipo.tipoNombre) " } else { '' }
+[void]$r.AppendLine("*Diagnóstico de red* · $tipoTxt$($env:COMPUTERNAME) · $($Datos.fecha)")
 [void]$r.AppendLine("Puntaje: *$puntaje/100* · $veredicto")
 if ($vel.medida) { [void]$r.AppendLine("Bajada $($vel.bajadaMbps) Mbps · Subida $($vel.subidaMbps) Mbps · Ping $($vel.pingReposo.medianaMs) ms") }
 if ($principal) { [void]$r.AppendLine("Conexión: $($principal.tipo) a $($principal.velocidadMbps) Mbps") }
@@ -647,7 +700,7 @@ Write-Host '  Para enviarlo por WhatsApp:' -ForegroundColor White
 Write-Host '    1. El resumen ya está copiado: pégalo en el chat (Ctrl+V).'
 Write-Host "    2. Adjunta el archivo $(if ($pdfOk) { 'PDF' } else { 'HTML' }) como documento (clip > Documento)."
 Write-Host ''
-Write-Host '  Este diagnóstico no cambió nada en tu PC.' -ForegroundColor DarkGray
+Write-Host "  Este diagnóstico no cambió nada en tu $palabraEq." -ForegroundColor DarkGray
 if ($Datos.actualizacion -and $Datos.actualizacion.disponible) {
     Write-Host ''
     Write-Host "  Hay una versión nueva: v$($Datos.actualizacion.ultima) (tienes v$Version)." -ForegroundColor Yellow
