@@ -26,7 +26,7 @@ param(
 
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
-$Version = '1.0.0' # x-release-please-version
+$Version = '1.1.0' # x-release-please-version
 $AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
