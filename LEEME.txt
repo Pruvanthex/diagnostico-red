@@ -27,6 +27,8 @@ Qué datos usa
   Modo rápido: casi nada.
   Para la prueba de velocidad se conecta a speed.cloudflare.com (o, si no responde,
   a servidores públicos de prueba de OVH y thinkbroadband).
+  Al terminar consulta en GitHub si hay una versión nueva (solo avisa; nunca descarga
+  ni instala nada por su cuenta). Se puede desactivar con -SinActualizar.
 
 Privacidad
   El informe NO incluye contraseñas, ni la IP pública, ni direcciones MAC.
@@ -38,6 +40,7 @@ Opciones avanzadas (para quien sabe)
   "Diagnostico de red.cmd" -Modo Completo -SinPreguntas -NoAbrir
   "Diagnostico de red.cmd" -ForzarSinAdmin     simula una PC sin permisos de administrador
   "Diagnostico de red.cmd" -Salida C:\Informes guardar en otra carpeta
+  "Diagnostico de red.cmd" -SinActualizar      no consultar si hay versión nueva
 
 Si algo falla
   - «No se reconoce powershell»: la PC tiene Windows 7 o anterior; no está soportado.

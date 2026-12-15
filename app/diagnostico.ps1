@@ -7,7 +7,7 @@
   Uso normal: doble clic en "Diagnostico de red.cmd" (carpeta superior).
   Uso avanzado:
     powershell -ExecutionPolicy Bypass -File diagnostico.ps1 [-Modo Completo|Rapido]
-               [-SinPreguntas] [-NoAbrir] [-ForzarSinAdmin] [-Salida <carpeta>]
+               [-SinPreguntas] [-NoAbrir] [-ForzarSinAdmin] [-SinActualizar] [-Salida <carpeta>]
 
   Solo lectura: no modifica la configuración de red, del sistema ni del router.
   Lo único que escribe son los archivos del informe (y un archivo temporal
@@ -20,6 +20,7 @@ param(
     [switch]$NoAbrir,
     [switch]$ForzarSinAdmin,
     [switch]$YaElevado,
+    [switch]$SinActualizar,
     [string]$Salida = ''
 )
 
@@ -30,6 +31,23 @@ $AppDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch {}
 
 # ----------------------------------------------------------------- utilidades
+# Aviso de versión nueva: SOLO avisa. Nunca descarga ni ejecuta nada.
+# Consulta pública a GitHub (sin datos de la PC), con tiempo límite corto; si falla, se ignora.
+function Get-Actualizacion([string]$Actual) {
+    try {
+        $r = Invoke-RestMethod -Uri 'https://api.github.com/repos/Pruvanthex/diagnostico-red/releases/latest' -TimeoutSec 5 -UseBasicParsing -Headers @{ 'User-Agent' = 'diagnostico-red'; 'Accept' = 'application/vnd.github+json' }
+        $ultima = ([string]$r.tag_name).TrimStart('v')
+        if (-not ($ultima -match '^\d+\.\d+\.\d+$')) { return $null }
+        return [ordered]@{
+            actual     = $Actual
+            ultima     = $ultima
+            disponible = ([version]$ultima -gt [version]$Actual)
+            fecha      = if ($r.published_at) { ([datetime]$r.published_at).ToString('yyyy-MM-dd') } else { $null }
+            descarga   = 'https://github.com/Pruvanthex/diagnostico-red/releases/latest/download/DiagnosticoRed.zip'
+            novedades  = [string]$r.html_url
+        }
+    } catch { return $null }
+}
 function Write-Paso([string]$texto) { Write-Host ''; Write-Host "  > $texto" -ForegroundColor Cyan }
 function Write-Dato([string]$texto) { Write-Host "    $texto" -ForegroundColor Gray }
 
@@ -195,6 +213,7 @@ if (-not $EsAdmin -and -not $ForzarSinAdmin -and -not $SinPreguntas -and -not $Y
     if (Read-SiNo '¿Abrir como administrador?' 'S') {
         $argumentos = "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Modo $Modo -YaElevado"
         if ($NoAbrir) { $argumentos += ' -NoAbrir' }
+        if ($SinActualizar) { $argumentos += ' -SinActualizar' }
         if ($Salida) { $argumentos += " -Salida `"$Salida`"" }
         try {
             Start-Process -FilePath 'powershell.exe' -Verb RunAs -ArgumentList $argumentos -ErrorAction Stop
@@ -543,6 +562,12 @@ else {
 }
 $Datos.velocidad = $vel
 
+# ---------------------------------------------------- ¿hay versión nueva?
+if (-not $SinActualizar -and $hayInternet) {
+    $act = Get-Actualizacion $Version
+    if ($act) { $Datos.actualizacion = $act }
+}
+
 # --------------------------------------------------- puntaje y resumen
 $orden = @{ problema = 0; aviso = 1; info = 2; ok = 3 }
 $lista = @($Hallazgos | Sort-Object { $orden[$_.estado] })
@@ -623,5 +648,10 @@ Write-Host '    1. El resumen ya está copiado: pégalo en el chat (Ctrl+V).'
 Write-Host "    2. Adjunta el archivo $(if ($pdfOk) { 'PDF' } else { 'HTML' }) como documento (clip > Documento)."
 Write-Host ''
 Write-Host '  Este diagnóstico no cambió nada en tu PC.' -ForegroundColor DarkGray
+if ($Datos.actualizacion -and $Datos.actualizacion.disponible) {
+    Write-Host ''
+    Write-Host "  Hay una versión nueva: v$($Datos.actualizacion.ultima) (tienes v$Version)." -ForegroundColor Yellow
+    Write-Host "  Descárgala aquí: $($Datos.actualizacion.descarga)" -ForegroundColor Yellow
+}
 if (-not $NoAbrir) { Start-Process $htmlPath }
 if (-not $SinPreguntas) { Write-Host ''; Read-Host '  Presiona Enter para cerrar' | Out-Null }

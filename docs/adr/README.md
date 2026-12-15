@@ -10,3 +10,4 @@ Una decisión no se borra: si cambia, se escribe un ADR nuevo que la reemplaza y
 | [0003](0003-medicion-de-velocidad.md) | Velocidad con Cloudflare y los contadores de la tarjeta | Aceptado |
 | [0004](0004-pdf-con-edge-y-portapapeles.md) | PDF con Edge y resumen al portapapeles (no envío automático) | Aceptado |
 | [0005](0005-repositorio-publico-y-release-please.md) | Repositorio público, PRs obligatorios y release-please | Aceptado |
+| [0006](0006-aviso-de-version-sin-autoactualizar.md) | Aviso de versión nueva, sin actualizarse sola | Aceptado |

@@ -102,6 +102,9 @@
   pre { white-space: pre-wrap; word-break: break-all; font-size: 11px; background: var(--chip); padding: 10px; border-radius: 8px; max-height: 360px; overflow: auto; }
   footer { text-align: center; color: var(--ink-2); font-size: 12px; margin-top: 24px; }
   .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 8px 16px; border-radius: 10px; font-size: 14px; display: none; }
+  .update { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border: 1px solid var(--warn); border-left-width: 6px; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; background: var(--surface); font-size: 14px; break-inside: avoid; }
+  .update strong { font-size: 15px; }
+  .update a { color: var(--s1); font-weight: 600; }
   @media (max-width: 760px) {
     .hero { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; }
     .finding { grid-template-columns: 1fr; gap: 6px; } .bars .row { grid-template-columns: 110px 1fr 70px; } .kv { grid-template-columns: 1fr; }
@@ -174,6 +177,20 @@
       h('span', { class: 'chip', text: 'v' + D.version })
     ])
   ]));
+
+  // ---------- aviso de versión nueva (solo informa; sale también en el PDF para quien lo recibe)
+  var U = D.actualizacion;
+  if (U && U.disponible) {
+    app.appendChild(h('div', { class: 'update', role: 'note' }, [
+      badge('aviso'),
+      h('div', { style: 'flex:1 1 260px' }, [
+        h('strong', { text: 'Hay una versión nueva: v' + U.ultima }),
+        h('div', { class: 'sub', text: 'Este informe se hizo con la v' + U.actual + '. La nueva puede detectar más cosas o corregir errores.' })
+      ]),
+      h('a', { href: U.descarga, target: '_blank', rel: 'noopener', text: 'Descargar v' + U.ultima }),
+      U.novedades ? h('a', { href: U.novedades, target: '_blank', rel: 'noopener', text: 'Qué cambió' }) : null
+    ]));
+  }
 
   // ---------- héroe: puntaje + cifras
   var sc = D.puntaje, scColor = sc >= 80 ? 'var(--good)' : sc >= 60 ? 'var(--warn)' : sc >= 40 ? 'var(--serious)' : 'var(--crit)';
