@@ -1,0 +1,13 @@
+# Paquetes generados por herramientas\empaquetar.ps1 (se publican en Releases, no en el repo)
+dist/
+
+# Informes de prueba: tienen datos de la PC donde se generaron. Nunca subirlos.
+Diagnostico de red - *.html
+Diagnostico de red - *.pdf
+informes/
+
+# Windows y editores
+Thumbs.db
+desktop.ini
+.vscode/
+*.tmp

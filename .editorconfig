@@ -1,0 +1,21 @@
+# https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+[*.{ps1,cmd,txt}]
+end_of_line = crlf
+indent_size = 4
+
+# diagnostico.ps1 debe llevar BOM: PowerShell 5.1 lee como ANSI los .ps1 sin BOM y rompe las tildes
+[*.ps1]
+charset = utf-8-bom
+
+[*.md]
+trim_trailing_whitespace = false

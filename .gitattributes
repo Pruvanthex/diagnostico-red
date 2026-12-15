@@ -1,0 +1,16 @@
+# Normaliza finales de línea: en el repo siempre LF, sin importar el sistema del que se sube.
+* text=auto eol=lf
+
+*.md     text eol=lf
+*.json   text eol=lf
+*.yml    text eol=lf
+*.html   text eol=lf
+
+# Scripts de Windows: CRLF (cmd.exe y PowerShell 5.1 lo esperan)
+*.ps1    text eol=crlf
+*.cmd    text eol=crlf
+*.txt    text eol=crlf
+
+*.zip    binary
+*.pdf    binary
+*.png    binary
