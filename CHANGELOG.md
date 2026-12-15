@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/Pruvanthex/diagnostico-red/compare/v1.0.0...v1.1.0) (2026-12-15)
+
+
+### Nuevas funciones
+
+* aviso cuando hay una versión nueva ([#2](https://github.com/Pruvanthex/diagnostico-red/issues/2)) ([0a01bb3](https://github.com/Pruvanthex/diagnostico-red/commit/0a01bb33315ffe8c9eca3b847db0e3856a30d8dd))
+
 ## 1.0.0 (2026-12-15)
 
 Primera versión.
