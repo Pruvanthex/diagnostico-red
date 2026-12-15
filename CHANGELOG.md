@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/Pruvanthex/diagnostico-red/compare/v1.1.0...v1.1.1) (2026-12-15)
+
+
+### Correcciones
+
+* distinguir laptop de PC de escritorio en el informe ([#4](https://github.com/Pruvanthex/diagnostico-red/issues/4)) ([ff1028f](https://github.com/Pruvanthex/diagnostico-red/commit/ff1028fea2e373977573e9a5aa4657bec14f4158))
+
 ## [1.1.0](https://github.com/Pruvanthex/diagnostico-red/compare/v1.0.0...v1.1.0) (2026-12-15)
 
 
