@@ -1,0 +1,55 @@
+# CI: comprueba el script en Windows real (PowerShell 5.1, como en las PCs de la familia).
+#
+# Cuándo corre: en cada PR, en cada push a main y a mano.
+# Es el check obligatorio del ruleset de main (job "Windows · pruebas").
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Mínimo privilegio: el token solo puede leer el repo.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows · pruebas
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell # Windows PowerShell 5.1, no pwsh 7
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # no deja el token guardado en .git/config
+
+      - name: Sintaxis de todos los scripts y BOM de diagnostico.ps1
+        run: |
+          $fallos = 0
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $err = $null
+            [void][Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$err)
+            if ($err) { $fallos++; $err | ForEach-Object { Write-Host "::error file=$($_.Extent.File),line=$($_.Extent.StartLineNumber)::$($_.Message)" } }
+            else { Write-Host "OK  $($_.Name)" }
+          }
+          $b = [IO.File]::ReadAllBytes('app\diagnostico.ps1')
+          if (-not ($b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF)) { Write-Host '::error file=app/diagnostico.ps1::Falta el BOM UTF-8'; $fallos++ }
+          if ($fallos) { exit 1 }
+
+      - name: Lector del Wi-Fi (español e inglés)
+        run: .\herramientas\probar-parsers.ps1
+
+      - name: Prueba de humo (diagnóstico completo en modo rápido)
+        run: .\herramientas\prueba-humo.ps1
+
+      - name: Empaquetar (comprueba que el ZIP se arma)
+        run: .\herramientas\empaquetar.ps1 -Nombre DiagnosticoRed.zip

@@ -1,0 +1,50 @@
+# release-please: lee los Conventional Commits de main, mantiene CHANGELOG.md y abre/actualiza
+# el PR "chore(main): release X.Y.Z". Al fusionar ese PR:
+#   1. sube $Version en app/diagnostico.ps1 (línea con x-release-please-version),
+#   2. crea el tag vX.Y.Z y el Release con las notas del changelog,
+#   3. llama a release.yml para armar el ZIP y subirlo al Release.
+# Con el GITHUB_TOKEN, el tag no dispara otros workflows (regla de GitHub contra bucles):
+# por eso release.yml se llama desde aquí.
+name: release-please
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: PR de versión y tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # rama del PR, tag y Release
+      pull-requests: write # abrir/actualizar el PR de versión
+      issues: write # etiquetas "autorelease: pending/tagged" del PR
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: release-please
+        id: release
+        uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          token: ${{ github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  publicar-zip:
+    name: Armar y subir el ZIP
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag_name }}

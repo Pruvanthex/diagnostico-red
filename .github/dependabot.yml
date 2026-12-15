@@ -1,0 +1,21 @@
+# Dependabot: PR semanal para actualizar las acciones de GitHub (fijadas por SHA).
+# cooldown: espera unos días antes de proponer una versión recién publicada
+# (protege contra versiones comprometidas que se retiran a las pocas horas).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Lima
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 5
+    commit-message:
+      prefix: ci
+    groups:
+      acciones:
+        patterns:
+          - "*"

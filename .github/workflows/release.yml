@@ -1,0 +1,60 @@
+# Arma DiagnosticoRed.zip y SHA256SUMS.txt desde un tag y los sube a su Release.
+#
+# Cuándo corre:
+#   - llamado por release-please.yml al crear una versión,
+#   - a mano (workflow_dispatch) para rehacer los archivos de un tag existente.
+# El nombre del ZIP es fijo para que el enlace releases/latest/download/DiagnosticoRed.zip no cambie nunca.
+name: release
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag existente, p. ej. v1.0.0"
+        type: string
+        required: true
+
+permissions:
+  contents: write # subir archivos al Release
+
+jobs:
+  zip:
+    name: ZIP del Release ${{ inputs.tag }}
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Obtener el código del tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      - name: Pruebas antes de publicar
+        run: |
+          .\herramientas\probar-parsers.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\herramientas\prueba-humo.ps1
+
+      - name: Empaquetar
+        run: .\herramientas\empaquetar.ps1 -Nombre DiagnosticoRed.zip
+
+      - name: Comprobar que la versión del ZIP coincide con el tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $v = ([regex]::Match((Get-Content app\diagnostico.ps1 -Raw), "\`$Version = '([\d.]+)'")).Groups[1].Value
+          if ("v$v" -ne $env:TAG) { Write-Host "::error::El script dice v$v pero el tag es $env:TAG"; exit 1 }
+
+      - name: Subir al Release (reemplaza si ya existían)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload $env:TAG dist\DiagnosticoRed.zip dist\SHA256SUMS.txt --clobber --repo ${{ github.repository }}

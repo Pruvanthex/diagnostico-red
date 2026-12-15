@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-v-in-tag": true,
+  "include-component-in-tag": false,
+  "draft": false,
+  "pull-request-header": "Este PR lo mantiene release-please. Al fusionarlo se sube la versión, se crea el tag y el Release con DiagnosticoRed.zip.",
+  "changelog-sections": [
+    { "type": "feat", "section": "Nuevas funciones" },
+    { "type": "fix", "section": "Correcciones" },
+    { "type": "perf", "section": "Rendimiento" },
+    { "type": "revert", "section": "Reversiones" },
+    { "type": "docs", "section": "Documentación" },
+    { "type": "refactor", "section": "Refactorización" },
+    { "type": "build", "section": "Empaquetado" },
+    { "type": "ci", "section": "Integración continua" },
+    { "type": "test", "section": "Pruebas", "hidden": true },
+    { "type": "style", "section": "Estilo", "hidden": true },
+    { "type": "chore", "section": "Mantenimiento", "hidden": true }
+  ],
+  "packages": {
+    ".": {
+      "package-name": "diagnostico-red",
+      "changelog-path": "CHANGELOG.md",
+      "extra-files": [
+        { "type": "generic", "path": "app/diagnostico.ps1" }
+      ]
+    }
+  }
+}
